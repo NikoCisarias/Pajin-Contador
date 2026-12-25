@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contador anual</title>
+<style>
+*{box-sizing:border-box}
+html{min-height:100%}
+body{margin:0;min-height:100vh;color:#063a5c;font:17px/1.4 "Segoe UI","Frutiger",Ubuntu,system-ui,sans-serif;
+background:radial-gradient(circle at 85% 8%,#fff 0 3%,rgba(255,255,255,.5) 8%,transparent 20%),radial-gradient(ellipse 90% 28% at 20% 108%,#9be22d 0 60%,#4fae1c 99%,transparent),radial-gradient(ellipse 90% 24% at 90% 108%,#c4f25a,#56b81f 99%,transparent),linear-gradient(#1583e0,#6cc8f7 45%,#e4f9ff);background-attachment:fixed}
+main{max-width:420px;margin:auto;padding:20px 16px 90px}
+h1{color:#fff;text-align:center;font-weight:300;font-size:36px;text-shadow:0 2px 6px #05518f}
+h2{font-weight:400;margin:16px 0 8px}
+[hidden]{display:none!important}
+section{background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,.6));border:1px solid #fff;border-radius:22px;padding:18px;box-shadow:0 8px 28px rgba(0,60,120,.3),inset 0 1px 0 #fff;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+input,button{font:inherit;width:100%;min-height:52px;border-radius:99px;padding:8px 18px;margin-bottom:10px}
+input{border:1px solid #6ab4dd;background:#fff;color:#063a5c;box-shadow:inset 0 2px 5px rgba(0,70,130,.2)}
+button{border:1px solid #2c7d0c;color:#fff;font-weight:700;font-size:19px;text-shadow:0 1px 2px #14520a;cursor:pointer;touch-action:manipulation;
+background:linear-gradient(#d4f79a,#7ccf2d 49%,#4caf12 50%,#8fe03a);box-shadow:0 4px 10px rgba(0,70,30,.3),inset 0 1px 0 #fff}
+button.sec{border-color:#1669a8;text-shadow:0 1px 2px #06406e;background:linear-gradient(#c6ecff,#55b4ee 49%,#168bd6 50%,#5cc6f5)}
+button:active{filter:brightness(.9);transform:translateY(2px)}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+#msg{text-align:center;font-weight:700;min-height:24px;margin:4px 0}
+#msg:not(:empty){background:rgba(255,255,255,.85);border-radius:12px;padding:4px 10px}
+#total{width:190px;height:190px;margin:0 auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:76px;font-weight:300;color:#fff;text-shadow:0 2px 6px #034a80;
+background:radial-gradient(ellipse 60% 35% at 50% 18%,rgba(255,255,255,.95),transparent 100%),radial-gradient(circle at 50% 75%,#8ff0ff,#1ea2e8 45%,#0861b5);box-shadow:0 10px 24px rgba(0,60,130,.4),inset 0 -6px 18px rgba(255,255,255,.5)}
+.c{text-align:center}
+#marks{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+#marks i{aspect-ratio:1;border-radius:50%;border:1px solid #6ab4dd;background:radial-gradient(circle at 35% 30%,#fff,#cfeeff)}
+#marks i.on{border-color:#2c7d0c;background:radial-gradient(circle at 35% 30%,#fff 0 8%,#a8ee45 35%,#3c9d0c)}
+ol{padding:0;margin:0 0 12px}
+li{display:flex;justify-content:space-between;padding:8px 14px;border-radius:99px}
+li:nth-child(odd){background:rgba(255,255,255,.6)}
+li.me{background:linear-gradient(#fff6b8,#ffd84a);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>CONTADOR <span id="anio"></span></h1>
+<p id="msg" role="status"></p>
+<section id="auth">
+<input id="u" placeholder="usuario" autocapitalize="none" autocomplete="username" maxlength="20">
+<input id="p" type="password" placeholder="contraseña" autocomplete="current-password">
+<button id="entrar">ENTRAR</button>
+<button id="crear" class="sec">CREAR CUENTA</button>
+</section>
+<section id="app" hidden>
+<div id="total"></div>
+<div class="c">veces este año</div>
+<div id="marks"></div>
+<p id="hoy" class="c"></p>
+<button id="sumar">+1</button>
+<button id="restar" class="sec">-1</button>
+<h2>RANKING</h2>
+<ol id="rank"></ol>
+<button id="ver" class="sec">ACTUALIZAR</button>
+<button id="salir" class="sec">SALIR</button>
+</section>
+</main>
+<script>
+// COMPLETÁ estos dos datos con los de tu proyecto de Supabase
+const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
+const SUPABASE_KEY = 'TU-CLAVE-PUBLICABLE';
+
+const $ = id => document.getElementById(id);
+let ses = null;
+try { ses = JSON.parse(localStorage.getItem('ses')); } catch (e) {}
+
+function espera(si) {
+  document.querySelectorAll('button').forEach(b => b.disabled = si);
+  $('msg').textContent = si ? 'CARGANDO...' : '';
+}
+function salir() {
+  ses = null;
+  try { localStorage.removeItem('ses'); } catch (e) {}
+  $('auth').hidden = false;
+  $('app').hidden = true;
+}
+async function pedir(accion, nombre, clave) {
+  espera(true);
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/api', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion, nombre, clave })
+    });
+    const d = await r.json();
+    if (r.ok) return mostrar(d);
+    espera(false);
+    if (d.message === 'SESION') return salir();
+    $('msg').textContent = d.message;
+  } catch (e) {
+    espera(false);
+    $('msg').textContent = 'No hay conexión. Probá de nuevo.';
+  }
+}
+function mostrar(d) {
+  espera(false);
+  ses = { n: d.nombre, t: d.token };
+  try { localStorage.setItem('ses', JSON.stringify(ses)); } catch (e) {}
+  $('p').value = '';
+  $('auth').hidden = true;
+  $('app').hidden = false;
+  $('anio').textContent = d.anio;
+  $('total').textContent = d.total;
+  $('hoy').textContent = d.nombre + ' · hoy ' + d.hoy + '/7';
+  $('marks').innerHTML = Array.from({ length: 7 }, (_, i) => '<i class="' + (i < d.hoy ? 'on' : '') + '"></i>').join('');
+  $('sumar').disabled = d.hoy >= 7;
+  $('restar').disabled = d.hoy <= 0;
+  $('rank').replaceChildren(...d.ranking.map(u => {
+    const li = document.createElement('li');
+    if (u.n === d.nombre) li.className = 'me';
+    const pos = 1 + d.ranking.filter(o => o.t > u.t).length;
+    for (const t of [pos + '. ' + u.n, u.t]) {
+      const s = document.createElement('span');
+      s.textContent = t;
+      li.append(s);
+    }
+    return li;
+  }));
+}
+for (const a of ['entrar', 'crear']) $(a).onclick = () => pedir(a, $('u').value, $('p').value);
+for (const a of ['sumar', 'restar', 'ver']) $(a).onclick = () => pedir(a, ses.n, ses.t);
+$('salir').onclick = () => { salir(); $('msg').textContent = ''; };
+if (ses) pedir('ver', ses.n, ses.t);
+</script>
+</body>
+</html>
