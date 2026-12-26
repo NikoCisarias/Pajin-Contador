@@ -61,8 +61,8 @@ li.me{background:linear-gradient(#fff6b8,#ffd84a);font-weight:700}
 </main>
 <script>
 // COMPLETÁ estos dos datos con los de tu proyecto de Supabase
-const SUPABASE_URL = 'https://lrairuzxwbaiptzfaemr.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_18FGFCsMlLB-uASwu2j0Nw_BY_EHsbi';
+const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
+const SUPABASE_KEY = 'TU-CLAVE-PUBLICABLE';
 
 const $ = id => document.getElementById(id);
 let ses = null;
@@ -93,7 +93,7 @@ async function pedir(accion, nombre, clave) {
     $('msg').textContent = d.message;
   } catch (e) {
     espera(false);
-    $('msg').textContent = 'No hay conexión. Probá de nuevo.';
+    $('msg').textContent = 'No se pudo conectar: ' + e.message;
   }
 }
 function mostrar(d) {
